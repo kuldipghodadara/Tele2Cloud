@@ -1,0 +1,78 @@
+{
+  "name": "tele2cloud",
+  "version": "2.1.0",
+  "description": "Tele2Cloud - use a private Telegram channel as a drive in Windows, with share links",
+  "main": "main.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:hidden": "wscript.exe //B //NoLogo \"Start Tele2Cloud Hidden.vbs\"",
+    "shortcut": "powershell -ExecutionPolicy Bypass -File scripts/setup-shortcut.ps1",
+    "test": "node scripts/smoke-test.js && node scripts/engine-test.js",
+    "icons": "python scripts/generate-icons.py",
+    "vendor": "node scripts/fetch-vendor.js",
+    "dist": "npm run vendor && electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "big-integer": "^1.6.52",
+    "qrcode": "^1.5.4",
+    "telegram": "^2.26.22"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "author": "Tele2Cloud",
+  "build": {
+    "appId": "com.tele2cloud.app",
+    "productName": "Tele2Cloud",
+    "copyright": "Tele2Cloud",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "src/**/*",
+      "renderer/**/*",
+      "assets/**/*"
+    ],
+    "asarUnpack": [
+      "src/shell-launch.vbs",
+      "assets/icon.ico"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor",
+        "to": "vendor",
+        "filter": [
+          "rclone.exe",
+          "winfsp.msi"
+        ]
+      },
+      {
+        "from": "THIRD-PARTY-NOTICES.txt",
+        "to": "THIRD-PARTY-NOTICES.txt"
+      }
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "Tele2Cloud-Setup.${ext}",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "include": "build/installer.nsh",
+      "differentialPackage": false
+    },
+    "npmRebuild": false
+  }
+}

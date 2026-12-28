@@ -1,0 +1,9 @@
+Tele2Cloud includes these separate programs, unchanged:
+
+rclone - https://rclone.org
+Copyright (C) 2012 by Nick Craig-Wood. MIT License: https://github.com/rclone/rclone/blob/master/COPYING
+
+WinFsp - Windows File System Proxy, Copyright (C) Bill Zissimopoulos
+https://github.com/winfsp/winfsp
+GPLv3 with a special exception for Free/Libre and Open Source Software:
+https://github.com/winfsp/winfsp/blob/master/License.txt

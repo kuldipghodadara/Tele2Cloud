@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' http://127.0.0.1:*; img-src 'self' data: http://127.0.0.1:*; media-src 'self' http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; script-src 'self';">
+  <title>Tele2Cloud</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- FIRST-RUN SETUP -->
+  <div id="setup" class="setup hidden">
+    <div class="setup-card">
+      <header class="setup-head">
+        <img src="../assets/logo.svg" alt="" width="44" height="44">
+        <div>
+          <h1>Set up Tele2Cloud</h1>
+          <p class="muted" id="setup-step-label">Step 1 of 3</p>
+        </div>
+      </header>
+
+      <form id="step-name" class="step">
+        <h2>Name your drive</h2>
+        <p class="muted">This is how it appears in This PC. You can change it later in Settings.</p>
+        <div class="cols-name">
+          <label class="field">Drive name
+            <input type="text" id="setup-name" maxlength="32" required>
+          </label>
+          <label class="field">Letter
+            <select id="setup-letter"></select>
+          </label>
+        </div>
+        <div class="pc-tile" aria-hidden="true">
+          <svg style="width:46px;height:46px;flex:none;stroke:none" viewBox="0 0 46 46"><path d="M9 17h28l6 9H3z" fill="#c9ced6"/><path d="M3 26h40v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="#8a929e"/><circle cx="37" cy="31.5" r="2" fill="#4ade80"/></svg>
+          <div class="pc-tile-body">
+            <div class="pc-tile-name" id="setup-preview"></div>
+            <div class="pc-tile-bar"></div>
+            <div class="pc-tile-free">1.00 PB free of 1.00 PB</div>
+          </div>
+        </div>
+        <button class="btn primary wide">Continue</button>
+      </form>
+
+      <form id="step-key" class="step hidden">
+        <h2>Connect to Telegram</h2>
+        <p class="muted">Telegram gives everyone a free app key. Open <a href="#" id="link-my-tg">my.telegram.org</a>, choose API development tools, and copy the two values here.</p>
+        <label class="field">API ID
+          <input type="text" id="auth-api-id" inputmode="numeric" placeholder="12345678" required>
+        </label>
+        <label class="field">API hash
+          <input type="password" id="auth-api-hash" placeholder="32 characters" required>
+        </label>
+        <div class="row-end">
+          <button type="button" class="btn" data-step="name">Back</button>
+          <button class="btn primary">Continue</button>
+        </div>
+      </form>
+
+      <div id="step-login" class="step hidden">
+        <h2>Sign in</h2>
+        <div class="segmented" id="login-tabs">
+          <button type="button" data-login="phone" class="on">Phone number</button>
+          <button type="button" data-login="qr">QR code</button>
+        </div>
+        <div id="login-phone">
+          <form id="form-phone" class="stack">
+            <label class="field">Phone number with country code
+              <input type="tel" id="auth-phone" placeholder="+91 98765 43210" required>
+            </label>
+            <button class="btn primary wide">Send code</button>
+          </form>
+          <form id="form-code" class="stack hidden">
+            <label class="field">Code from your Telegram app
+              <input type="text" id="auth-code" inputmode="numeric" autocomplete="one-time-code" required>
+            </label>
+            <button class="btn primary wide">Sign in</button>
+          </form>
+        </div>
+        <div id="login-qr" class="stack hidden">
+          <div class="qr-box">
+            <img id="auth-qr-img" class="hidden" alt="Sign-in QR code" width="220" height="220">
+            <p id="auth-qr-hint" class="muted">Scan it in Telegram on your phone: Settings, Devices, Link Desktop Device.</p>
+          </div>
+          <button class="btn primary wide" id="btn-start-qr">Show QR code</button>
+        </div>
+        <form id="form-2fa" class="stack hidden">
+          <label class="field">Two-step verification password
+            <input type="password" id="auth-2fa" required>
+          </label>
+          <button class="btn primary wide">Sign in</button>
+        </form>
+        <button type="button" class="btn quiet" data-step="key">Change app key</button>
+      </div>
+
+      <p id="setup-error" class="error-note hidden" role="alert"></p>
+    </div>
+  </div>
+
+  <!-- MAIN WINDOW -->
+  <div id="shell" class="shell hidden">
+    <aside class="sidebar">
+      <div class="brand"><img src="../assets/logo.svg" alt="" width="34" height="34"><span>Tele2Cloud</span></div>
+      <button class="btn primary add-btn" id="btn-add" aria-haspopup="menu"><svg><use href="#i-plus"/></svg>Add files</button>
+      <nav id="nav">
+        <button data-view="files"><svg><use href="#i-folder"/></svg>My drive</button>
+        <button data-view="shares"><svg><use href="#i-link"/></svg>Shared links<span class="count" id="count-shares"></span></button>
+        <button data-view="transfers"><svg><use href="#i-transfer"/></svg>Transfers<span class="count" id="count-transfers"></span></button>
+        <button data-view="settings"><svg><use href="#i-settings"/></svg>Settings</button>
+      </nav>
+      <section class="drive-panel" aria-label="Drive">
+        <div class="drive-name" id="drive-name"></div>
+        <div class="drive-state"><span class="dot" id="drive-dot"></span><span id="drive-state"></span></div>
+        <div class="drive-usage muted" id="drive-usage"></div>
+        <button class="btn wide" id="btn-drive"></button>
+      </section>
+    </aside>
+
+    <main class="main">
+      <div id="offline" class="offline hidden" role="status">Not connected to Telegram. Files already on this PC still open, and uploads continue when the connection is back.</div>
+
+      <section id="view-files" class="view">
+        <div class="bar">
+          <label class="search"><svg><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search your drive" aria-label="Search your drive"></label>
+          <div class="segmented icons" id="view-mode">
+            <button data-mode="list" title="List" aria-label="List view"><svg><use href="#i-list"/></svg></button>
+            <button data-mode="grid" title="Grid" aria-label="Grid view"><svg><use href="#i-grid"/></svg></button>
+          </div>
+        </div>
+        <div class="crumbs" id="crumbs"></div>
+        <div class="files" id="files" tabindex="-1">
+          <div class="list-head" id="list-head"><span>Name</span><span>Modified</span><span>Size</span><span></span></div>
+          <div id="items" role="list"></div>
+          <div id="more"></div>
+          <div id="empty" class="empty hidden">
+            <img src="../assets/logo.svg" alt="" width="72" height="72">
+            <h2 id="empty-title"></h2>
+            <p class="muted" id="empty-text"></p>
+          </div>
+          <div id="drop" class="drop hidden"><strong>Drop to upload here</strong></div>
+        </div>
+      </section>
+
+      <section id="view-shares" class="view hidden">
+        <div class="bar"><h1>Shared links</h1></div>
+        <div class="public-row">
+          <span class="dot" id="tunnel-dot"></span>
+          <div class="grow"><strong id="tunnel-title"></strong><p class="muted" id="tunnel-text"></p></div>
+          <button class="btn" id="btn-tunnel"></button>
+        </div>
+        <div id="shares" class="rows"></div>
+        <div id="shares-empty" class="empty hidden">
+          <h2>No links yet</h2>
+          <p class="muted">Right-click a file or folder, here or in Windows Explorer, and choose Copy link.</p>
+        </div>
+      </section>
+
+      <section id="view-transfers" class="view hidden">
+        <div class="bar"><h1>Transfers</h1></div>
+        <div id="pending" class="hidden"><h2 class="sub">Waiting to upload from the drive</h2><div id="pending-rows" class="rows"></div></div>
+        <div id="transfers" class="rows"></div>
+        <div id="transfers-empty" class="empty hidden">
+          <h2>Nothing is transferring</h2>
+          <p class="muted">Uploads and downloads show up here while they run.</p>
+        </div>
+      </section>
+
+      <section id="view-settings" class="view hidden">
+        <div class="bar"><h1>Settings</h1></div>
+        <div class="settings">
+
+          <form class="group" id="form-drive">
+            <h2>Drive</h2>
+            <div class="cols-name">
+              <label class="field">Drive name
+                <input type="text" id="set-name" maxlength="32" required>
+              </label>
+              <label class="field">Letter
+                <select id="set-letter"></select>
+              </label>
+            </div>
+            <label class="check"><input type="checkbox" id="set-cache"><span>Keep opened files on this PC<small>They open instantly the second time, and pasting finishes right away while the upload runs in the background.</small></span></label>
+            <label class="field short">Space used on this PC, at most (GB)
+              <input type="number" id="set-cache-gb" min="1" max="2000" required>
+            </label>
+            <details>
+              <summary>Advanced</summary>
+              <label class="field">Path to rclone.exe (found automatically when empty)
+                <span class="with-btn"><input type="text" id="set-rclone"><button type="button" class="btn" id="btn-rclone">Browse</button></span>
+              </label>
+            </details>
+            <div class="row-start"><button class="btn primary">Save drive</button><span class="muted" id="drive-hint">The drive reconnects for a moment when you save.</span></div>
+          </form>
+
+          <div class="group">
+            <h2>App</h2>
+            <label class="check"><input type="checkbox" data-setting="startWithWindows"><span>Start with Windows</span></label>
+            <label class="check"><input type="checkbox" data-setting="autoMount"><span>Connect the drive when the app starts</span></label>
+            <label class="check"><input type="checkbox" data-setting="minimizeToTray"><span>Keep running when the window is closed<small>The drive stays connected. Quit from the icon next to the clock.</small></span></label>
+            <div class="field">Appearance
+              <div class="segmented" id="theme">
+                <button type="button" data-theme="system">Same as Windows</button>
+                <button type="button" data-theme="light">Light</button>
+                <button type="button" data-theme="dark">Dark</button>
+              </div>
+            </div>
+          </div>
+
+          <form class="group" id="form-links">
+            <h2>Links</h2>
+            <label class="check"><input type="checkbox" id="set-ctx"><span>Show Copy link in the Windows right-click menu<small>On Windows 11 it is under Show more options.</small></span></label>
+            <label class="check"><input type="checkbox" id="set-tunnel-auto"><span>Make links work outside your network</span></label>
+            <label class="field">Public address from
+              <select id="set-provider">
+                <option value="cloudflare">Cloudflare, free (address changes when the app restarts)</option>
+                <option value="cloudflare-named">Cloudflare with your own domain (address never changes)</option>
+                <option value="ngrok">ngrok (must be installed)</option>
+              </select>
+            </label>
+            <div id="named-fields" class="stack hidden">
+              <label class="field">Your address
+                <input type="text" id="set-url" placeholder="https://drive.example.com">
+              </label>
+              <label class="field">Cloudflare tunnel token
+                <input type="password" id="set-cf-token">
+              </label>
+            </div>
+            <label class="field">Copy link gives
+              <select id="set-link-type">
+                <option value="web">A web page anyone can open</option>
+                <option value="telegram">The Telegram message (only for channel members)</option>
+              </select>
+            </label>
+            <details>
+              <summary>Advanced</summary>
+              <label class="check"><input type="checkbox" id="set-lan"><span>Let devices on your Wi-Fi open links directly</span></label>
+              <label class="field short">Local port
+                <input type="number" id="set-port" min="1024" max="65535" required>
+              </label>
+            </details>
+            <div class="row-start"><button class="btn primary">Save links</button></div>
+          </form>
+
+          <div class="group">
+            <h2>Storage</h2>
+            <p>All files and folders are kept in one private channel in your Telegram account.</p>
+            <label class="field">Channel for new uploads
+              <span class="with-btn"><select id="set-channel"></select><button type="button" class="btn" id="btn-new-channel">New channel</button></span>
+            </label>
+            <p class="muted">Files already uploaded stay where they are and keep working.</p>
+            <div class="row-start"><button class="btn" id="btn-backup">Back up file list now</button><span class="muted">Also happens by itself after changes.</span></div>
+          </div>
+
+          <form class="group" id="form-enc">
+            <h2>Encryption</h2>
+            <p id="enc-text"></p>
+            <label class="field" id="enc-field">Passphrase
+              <input type="password" id="set-enc-pass" autocomplete="off">
+            </label>
+            <div class="row-start"><button class="btn" id="btn-enc"></button></div>
+          </form>
+
+          <div class="group">
+            <h2>Account</h2>
+            <p id="account-text"></p>
+            <div class="row-start"><button class="btn danger" id="btn-logout">Sign out</button></div>
+          </div>
+
+          <details class="group" id="log-group">
+            <summary>Activity log</summary>
+            <pre id="log" class="log" tabindex="0"></pre>
+          </details>
+          <p class="muted" id="version"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="menu" class="menu hidden" role="menu"></div>
+
+  <dialog id="dlg-share" class="dlg">
+    <header><h2 id="share-title"></h2><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <p class="notice hidden" id="share-local">This link works only on your own network until public links are on.</p>
+    <span class="with-btn"><input type="text" id="share-url" readonly aria-label="Link"><button class="btn primary" id="btn-share-copy" autofocus>Copy link</button></span>
+    <div class="share-cols">
+      <form class="stack" id="form-share">
+        <label class="field">Link stops working
+          <select id="share-expiry">
+            <option value="keep" class="hidden" id="share-expiry-keep"></option>
+            <option value="0">Never</option>
+            <option value="3600000">After 1 hour</option>
+            <option value="86400000">After 1 day</option>
+            <option value="604800000">After 7 days</option>
+            <option value="2592000000">After 30 days</option>
+          </select>
+        </label>
+        <label class="field">Password
+          <input type="password" id="share-password" autocomplete="new-password">
+        </label>
+        <label class="check hidden" id="share-nopass-wrap"><input type="checkbox" id="share-nopass"><span>Remove the password</span></label>
+        <label class="check"><input type="checkbox" id="share-dl"><span>Allow downloads</span></label>
+        <div class="row-start"><button class="btn">Save</button><button type="button" class="btn quiet" id="btn-share-tg">Copy Telegram link</button></div>
+      </form>
+      <img id="share-qr" alt="QR code for the link" width="148" height="148">
+    </div>
+    <footer><button class="btn quiet" id="btn-share-open">Open in browser</button><button class="btn quiet" id="btn-share-new">Replace link</button><button class="btn danger" id="btn-share-remove">Remove link</button></footer>
+  </dialog>
+
+  <dialog id="dlg-preview" class="dlg preview-dlg">
+    <header><h2 id="preview-title"></h2>
+      <button class="btn" id="btn-preview-link">Copy link</button>
+      <button class="btn" id="btn-preview-save">Download</button>
+      <button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    </header>
+    <div id="preview-body" class="preview-body"></div>
+  </dialog>
+
+  <dialog id="dlg-ask" class="dlg small-dlg">
+    <form method="dialog" id="ask-form">
+      <h2 id="ask-title"></h2>
+      <p id="ask-text" class="muted"></p>
+      <input type="text" id="ask-input">
+      <div class="row-end"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="ask-ok" value="ok"></button></div>
+    </form>
+  </dialog>
+
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+
+  <svg class="hidden" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.500A2.500 2.500 0 0 1 5.500 5h3.600l2.400 2.500h7A2.500 2.500 0 0 1 21 10v6.500a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 16.500Z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1"/></symbol>
+    <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.500-4.500"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h7v7H4ZM13 4h7v7h-7ZM4 13h7v7H4ZM13 13h7v7h-7Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
+    <symbol id="f-folder" viewBox="0 0 32 32"><path d="M3 9a3 3 0 0 1 3-3h6.500l3.500 3.500H26a3 3 0 0 1 3 3V23a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z" fill="currentColor"/><path d="M3 14h26v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z" fill="#fff" opacity=".28"/></symbol>
+    <symbol id="f-page" viewBox="0 0 32 32"><path d="M7 5a2.500 2.500 0 0 1 2.500-2.500H19L26 9.500V27a2.500 2.500 0 0 1-2.500 2.500h-14A2.500 2.500 0 0 1 7 27Z" fill="currentColor"/><path d="M19 2.500V7a2.500 2.500 0 0 0 2.500 2.500H26Z" fill="#fff" opacity=".45"/></symbol>
+    <symbol id="g-image" viewBox="0 0 32 32"><path d="m10.500 24 4-6 2.700 3.500 1.800-2.200 3.500 4.700Z" fill="#fff"/><circle cx="19.500" cy="15" r="1.700" fill="#fff"/></symbol>
+    <symbol id="g-video" viewBox="0 0 32 32"><path d="M13.500 14v9l7-4.500Z" fill="#fff"/></symbol>
+    <symbol id="g-audio" viewBox="0 0 32 32"><path d="M14.500 14v7.200a2.300 2.300 0 1 0 1.500 2.100v-6.600l4-1v4.200a2.300 2.300 0 1 0 1.500 2.100v-9.800Z" fill="#fff"/></symbol>
+    <symbol id="g-text" viewBox="0 0 32 32"><path d="M11 14.500h11M11 18.500h11M11 22.500h7" stroke="#fff" stroke-width="1.800" stroke-linecap="round"/></symbol>
+    <symbol id="g-archive" viewBox="0 0 32 32"><path d="M15 12h3M15 15h3M15 18h3M15 21h3v3h-3Z" stroke="#fff" stroke-width="1.700" fill="none"/></symbol>
+  </svg>
+  <script src="app.js"></script>
+</body>
+</html>
